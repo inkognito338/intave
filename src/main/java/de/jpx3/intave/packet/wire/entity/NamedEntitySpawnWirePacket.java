@@ -31,8 +31,47 @@ public final class NamedEntitySpawnWirePacket {
 
   public static List<Class<?>> registeredClasses() {
     return Collections.unmodifiableList(Arrays.<Class<?>>asList(
-      Protocol5.class, Protocol47.class, Protocol107.class, Protocol573.class
+      Protocol4.class, Protocol5.class, Protocol47.class, Protocol107.class, Protocol573.class
     ));
+  }
+
+  /** 1.7.2 - 1.7.5: UUID and name like 1.7.10, but without the skin property list. */
+  static final class Protocol4 extends EntitySpawnWirePacket.Base implements NamedEntitySpawnPacket {
+    static final StreamCodec<ByteBuf, ByteBuf, Protocol4> STREAM_CODEC =
+      StreamCodec.of((out, packet) -> packet.write(out), Protocol4::new);
+
+    String name;
+    private byte[] profile;
+
+    // 5 on purpose: all other fields share the 1.7.10 layout.
+    Protocol4() { super(null, null, 5); }
+    private Protocol4(ByteBuf input) { this(); read(input); }
+    @Override public boolean appliesTo(int protocol) { return protocol == 4; }
+    @Override public String profileName() { return name; }
+
+    @Override
+    UUID readUuid(ByteBuf input) {
+      int start = input.readerIndex();
+      String id = ByteBufStreamCodecs.stringCodec(36).decode(input);
+      if (id.length() == 32) {
+        id = id.substring(0, 8) + "-" + id.substring(8, 12) + "-" + id.substring(12, 16)
+          + "-" + id.substring(16, 20) + "-" + id.substring(20);
+      }
+      name = ByteBufStreamCodecs.stringCodec(16).decode(input);
+      profile = new byte[input.readerIndex() - start];
+      input.getBytes(start, profile);
+      return id.isEmpty() ? new UUID(0, 0) : UUID.fromString(id);
+    }
+
+    @Override
+    void writeUuid(ByteBuf output, UUID uuid) {
+      if (profile != null) {
+        output.writeBytes(profile);
+        return;
+      }
+      ByteBufStreamCodecs.VARINT_STRING.encode(output, uuid.toString());
+      ByteBufStreamCodecs.VARINT_STRING.encode(output, name == null ? uuid.toString().substring(0, 16) : name);
+    }
   }
 
   static final class Protocol5 extends EntitySpawnWirePacket.Base implements NamedEntitySpawnPacket {
