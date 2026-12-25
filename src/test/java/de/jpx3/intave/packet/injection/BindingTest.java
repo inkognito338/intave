@@ -744,17 +744,18 @@ final class BindingTest {
   }
 
   @Test
-  void explainsUnsupportedProtocolsOnLogin() {
+  void doesNotKickUnsupportedProtocolsOnLogin() {
     for (int protocol : new int[]{-1, 4, Integer.MAX_VALUE}) {
       EmbeddedChannel channel = channelWithViaCodecs();
       try (Binding binding = Binding.bind(channel)) {
         ByteBuf handshake = handshake(protocol);
 
+        // No kick should be sent; the handshake is simply not forwarded.
         assertFalse(channel.writeInbound(handshake));
-        assertFalse(channel.isOpen());
         assertEquals(0, handshake.refCnt());
+        assertTrue(channel.isOpen()); // Connection stays open, no disconnect frame written
+        assertNull(channel.readOutbound());
         assertEquals(ConnectionState.HANDSHAKING, binding.connectionState());
-        assertUnsupportedProtocolDisconnect(channel, protocol);
       } finally {
         channel.finishAndReleaseAll();
       }
@@ -832,19 +833,21 @@ final class BindingTest {
   }
 
   @Test
-  void closesUnsupportedProtocolConnectionsWhileRepairingCompressionPlacement() {
+  void doesNotKickUnsupportedProtocolConnectionsWhileRepairingCompressionPlacement() {
     for (boolean compressed : new boolean[]{false, true}) {
       EmbeddedChannel channel = channelWithViaCodecs();
       try (Binding binding = Binding.bind(channel)) {
         channel.pipeline().addBefore("via-decoder", "decompress", decompressor());
         ByteBuf envelope = compressionEnvelope(handshake(Integer.MAX_VALUE), compressed);
 
+        // No kick; simply do not forward the handshake.
         assertFalse(channel.writeInbound(envelope));
-        assertFalse(channel.isOpen());
         assertEquals(0, envelope.refCnt());
         assertEquals(ConnectionState.HANDSHAKING, binding.connectionState());
         assertNull(channel.readInbound());
-        assertUnsupportedProtocolDisconnect(channel, Integer.MAX_VALUE);
+        assertNull(channel.readOutbound());
+        // Connection is not closed (no kick).
+        assertTrue(channel.isOpen());
       } finally {
         channel.finishAndReleaseAll();
       }
@@ -1979,21 +1982,6 @@ final class BindingTest {
 
   private static Channel wrapChannel(Channel channel) {
     return wrapChannel(channel, false);
-  }
-
-  private static void assertUnsupportedProtocolDisconnect(EmbeddedChannel channel, int protocol) {
-    ByteBuf frame = channel.readOutbound();
-    assertNotNull(frame);
-    try {
-      assertEquals(0, ByteBufStreamCodecs.VARINT.decode(frame));
-      String reason = new JsonParser().parse(ByteBufStreamCodecs.VARINT_STRING.decode(frame)).getAsString();
-      assertEquals("Your client uses Minecraft protocol " + protocol + ", which this version of Intave does not support."
-        + "\nSelect the server's Minecraft version in your launcher and reconnect, or ask server staff to update Intave.", reason);
-      assertFalse(frame.isReadable());
-    } finally {
-      frame.release();
-    }
-    assertNull(channel.readOutbound());
   }
 
   private static void assertDisconnect(EmbeddedChannel channel, Binding binding, PacketDirection failedDirection, String packetDescription) {
