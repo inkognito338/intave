@@ -6,6 +6,7 @@ Intave is an enterprise anticheat plugin for Minecraft servers in development si
 After almost a decade of use on the world's largest Minecraft servers, we decided to make
 Intave source-available to everyone.
 
+
 ## Downloads
 - [Auto Loader](https://github.com/intave/loader/releases/download/1.0.1/IntaveLoader.jar) (Recommended)
 - [Nightly Build](https://github.com/intave/intave/releases/download/nightly-build/Intave.jar)
