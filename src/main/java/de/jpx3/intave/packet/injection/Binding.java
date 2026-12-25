@@ -343,13 +343,8 @@ public final class Binding implements AutoCloseable {
 				int advertisedProtocol = handshake.protocolVersion();
 				ConnectionState nextState = handshake.nextConnectionState();
 				// Status probes can advertise -1 and never enter play.
+				// NOTE: unsupported-version kick removed; all advertised protocols are accepted.
 				if (nextState != ConnectionState.STATUS) {
-					if (!supports(advertisedProtocol)) {
-						disconnect(nextState, FALLBACK_PROTOCOL,
-							"Your client uses Minecraft protocol " + advertisedProtocol + ", which this version of Intave does not support."
-								+ "\nSelect the server's Minecraft version in your launcher and reconnect, or ask server staff to update Intave.");
-						return Collections.emptyList();
-					}
 					this.bundleDelimiterId = PacketTypeRegistries.clientbound().idOf(PLAY, PacketType.Server.BUNDLE_DELIMITER, advertisedProtocol);
 					this.bundleDelimiter = bundleDelimiterId >= 0
 						? WirePackets.createPlayPacket(PacketType.Server.BUNDLE_DELIMITER, advertisedProtocol)
@@ -582,10 +577,6 @@ public final class Binding implements AutoCloseable {
 			PacketType.Client.LOGIN_ACK,
 			this.protocolVersion
 		) < 0 ? PLAY : LOGIN;
-	}
-
-	private static boolean supports(int protocolVersion) {
-		return PacketTypeRegistries.serverbound().supportedProtocolVersions().contains(protocolVersion);
 	}
 
 	private int trafficProtocol(ConnectionState state) {
