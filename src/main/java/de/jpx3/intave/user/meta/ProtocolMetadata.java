@@ -104,6 +104,10 @@ public final class ProtocolMetadata {
   }
 
   public void setProtocolVersion(int protocolVersion) {
+    // 1.7.2 - 1.7.5 (protocol 4) is handled internally as 1.7.10 (protocol 5).
+    if (protocolVersion == 4) {
+      protocolVersion = VER_1_7_10;
+    }
     String versionString = versionAsString(protocolVersion);
     if (protocolVersion <= 0) {
       protocolVersion = VER_INVALID;
